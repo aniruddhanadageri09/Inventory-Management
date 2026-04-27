@@ -1,0 +1,252 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - InventoryAI{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+
+{% block content %}
+<!-- KPI Cards -->
+<div class="kpi-grid">
+    <div class="kpi-card">
+        <div class="kpi-icon blue">
+            <i class="fas fa-boxes"></i>
+        </div>
+        <div class="kpi-label">Total Products</div>
+        <div class="kpi-value">{{ total_products }}</div>
+    </div>
+    <div class="kpi-card">
+        <div class="kpi-icon green">
+            <i class="fas fa-dollar-sign"></i>
+        </div>
+        <div class="kpi-label">Total Inventory Value</div>
+        <div class="kpi-value">${{ "{:,.0f}".format(total_value) }}</div>
+    </div>
+    <div class="kpi-card">
+        <div class="kpi-icon amber">
+            <i class="fas fa-exclamation-triangle"></i>
+        </div>
+        <div class="kpi-label">Low Stock Alerts</div>
+        <div class="kpi-value">{{ low_stock }}</div>
+    </div>
+    <div class="kpi-card">
+        <div class="kpi-icon red">
+            <i class="fas fa-times-circle"></i>
+        </div>
+        <div class="kpi-label">Out of Stock</div>
+        <div class="kpi-value">{{ out_of_stock }}</div>
+    </div>
+</div>
+
+<!-- Charts Row -->
+<div class="grid-2 mb-4">
+    <!-- Category Distribution -->
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title">Inventory by Category</h3>
+        </div>
+        <div class="chart-container" id="categoryChart">
+            <canvas id="categoryPieChart"></canvas>
+        </div>
+    </div>
+    
+    <!-- Stock Status -->
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title">Stock Status Distribution</h3>
+        </div>
+        <div class="chart-container">
+            <canvas id="stockStatusChart"></canvas>
+        </div>
+    </div>
+</div>
+
+<!-- Recent Activity and Top Products -->
+<div class="grid-2">
+    <!-- Recent Stock Movements -->
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title">Recent Stock Movements</h3>
+            <a href="{{ url_for('inventory') }}" class="btn btn-secondary btn-sm">View All</a>
+        </div>
+        <div class="table-container">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Product</th>
+                        <th>Type</th>
+                        <th>Qty</th>
+                        <th>Date</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for movement in recent_movements %}
+                    <tr>
+                        <td>
+                            <div><strong>{{ movement.name }}</strong></div>
+                            <div class="text-muted">{{ movement.sku }}</div>
+                        </td>
+                        <td>
+                            {% if movement.movement_type == 'sale' %}
+                            <span class="badge badge-danger">Sale</span>
+                            {% elif movement.movement_type == 'restock' %}
+                            <span class="badge badge-success">Restock</span>
+                            {% else %}
+                            <span class="badge"> {{ movement.movement_type }}</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if movement.quantity_change > 0 %}
+                            <span class="text-success">+{{ movement.quantity_change }}</span>
+                            {% else %}
+                            <span class="text-danger">{{ movement.quantity_change }}</span>
+                            {% endif %}
+                        </td>
+                        <td class="text-muted">{{ movement.created_at[:10] }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    
+    <!-- Top Products by Value -->
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title">Top Products by Value</h3>
+        </div>
+        <div class="table-container">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Product</th>
+                        <th>Category</th>
+                        <th>Value</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for product in top_products %}
+                    <tr>
+                        <td><strong>{{ product[0] }}</strong></td>
+                        <td><span class="badge">{{ product[1] }}</span></td>
+                        <td>${{ "{:,.2f}".format(product[2]) }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script>
+    // Category Pie Chart
+    const categoryData = {{ category_data | tojson }};
+    const categoryLabels = categoryData.map(c => c[0]);
+    const categoryValues = categoryData.map(c => c[1]);
+    
+    const categoryColors = [
+        '#2563EB', '#10B981', '#F59E0B', '#EF4444', '#8B5CF6', '#EC4899'
+    ];
+    
+    new Chart(document.getElementById('categoryPieChart'), {
+        type: 'doughnut',
+        data: {
+            labels: categoryLabels,
+            datasets: [{
+                data: categoryValues,
+                backgroundColor: categoryColors,
+                borderWidth: 0
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: {
+                    position: 'right',
+                    labels: {
+                        padding: 20,
+                        usePointStyle: true
+                    }
+                }
+            }
+        }
+    });
+    
+    // Stock Status Chart
+    const stockStatus = {{ stock_status | tojson }};
+    const statusLabels = stockStatus.map(s => s[0]);
+    const statusCounts = stockStatus.map(s => s[1]);
+    const statusColors = {
+        'In Stock': '#10B981',
+        'Low Stock': '#F59E0B',
+        'Out of Stock': '#EF4444'
+    };
+    
+    new Chart(document.getElementById('stockStatusChart'), {
+        type: 'bar',
+        data: {
+            labels: statusLabels,
+            datasets: [{
+                label: 'Products',
+                data: statusCounts,
+                backgroundColor: statusLabels.map(l => statusColors[l] || '#64748B'),
+                borderRadius: 6
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: {
+                    display: false
+                }
+            },
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    ticks: {
+                        stepSize: 1
+                    }
+                }
+            }
+        }
+    });
+</script>
+{% endblock %}<!DOCTYPE html>
+<html>
+<head>
+<title>Dashboard</title>
+</head>
+<body>
+
+<h2>Inventory Dashboard</h2>
+
+<a href="/run">▶ Run AI Agent</a>
+<a href="/logout">Logout</a>
+
+<h3>Products</h3>
+<table border="1">
+<tr><th>ID</th><th>Name</th><th>Stock</th></tr>
+{% for p in products %}
+<tr><td>{{p[0]}}</td><td>{{p[1]}}</td><td>{{p[2]}}</td></tr>
+{% endfor %}
+</table>
+
+<h3>Sales</h3>
+<table border="1">
+{% for s in sales %}
+<tr><td>{{s}}</td></tr>
+{% endfor %}
+</table>
+
+<h3>Orders</h3>
+<table border="1">
+{% for o in orders %}
+<tr><td>{{o}}</td></tr>
+{% endfor %}
+</table>
+
+</body>
+</html>

@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+
+{% block title %}Settings - InventoryAI{% endblock %}
+{% block page_title %}Settings{% endblock %}
+
+{% block content %}
+<div class="grid-2">
+    <!-- General Settings -->
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title">⚙️ General Settings</h3>
+        </div>
+        <form method="POST">
+            <div class="form-group">
+                <label class="form-label">Company Name</label>
+                <input type="text" name="company_name" class="form-input" value="{{ settings.company_name if settings.company_name else '' }}">
+            </div>
+            
+            <div class="form-group">
+                <label class="form-label">Currency</label>
+                <select name="currency" class="form-select">
+                    <option value="USD" {% if settings.currency == 'USD' %}selected{% endif %}>USD ($)</option>
+                    <option value="EUR" {% if settings.currency == 'EUR' %}selected{% endif %}>EUR (€)</option>
+                    <option value="GBP" {% if settings.currency == 'GBP' %}selected{% endif %}>GBP (£)</option>
+                    <option value="JPY" {% if settings.currency == 'JPY' %}selected{% endif %}>JPY (¥)</option>
+                    <option value="INR" {% if settings.currency == 'INR' %}selected{% endif %}>INR (₹)</option>
+                </select>
+            </div>
+            
+            <div class="form-group">
+                <label class="form-label">Low Stock Threshold (%)</label>
+                <input type="number" name="low_stock_threshold" class="form-input" value="{{ settings.low_stock_threshold if settings.low_stock_threshold else '20' }}" min="0" max="100">
+                <small class="text-muted">Percentage below reorder point to trigger alerts</small>
+            </div>
+            
+            <button type="submit" class="btn btn-primary">
+                <i class="fas fa-save"></i> Save Settings
+            </button>
+        </form>
+    </div>
+    
+    <!-- AI Settings -->
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title">🤖 AI Settings</h3>
+        </div>
+        <form method="POST">
+            <div class="form-group">
+                <label class="form-label">Forecast Horizon (Days)</label>
+                <input type="number" name="forecast_horizon" class="form-input" value="{{ settings.forecast_horizon if settings.forecast_horizon else '30' }}" min="7" max="90">
+                <small class="text-muted">Number of days to forecast demand</small>
+            </div>
+            
+            <div class="form-group">
+                <label class="form-label">Confidence Level</label>
+                <select name="confidence_level" class="form-select">
+                    <option value="0.80" {% if settings.confidence_level == '0.80' %}selected{% endif %}>80%</option>
+                    <option value="0.90" {% if settings.confidence_level == '0.90' %}selected{% endif %}>90%</option>
+                    <option value="0.95" {% if settings.confidence_level == '0.95' %}selected{% endif %}>95%</option>
+                    <option value="0.99" {% if settings.confidence_level == '0.99' %}selected{% endif %}>99%</option>
+                </select>
+            </div>
+            
+            <div class="form-group">
+                <label style="display: flex; align-items: center; gap: 12px; cursor: pointer;">
+                    <input type="checkbox" name="auto_reorder" {% if settings.auto_reorder == 'true' %}checked{% endif %} style="width: 18px; height: 18px;">
+                    <span>Enable Auto-Reorder Suggestions</span>
+                </label>
+                <small class="text-muted">Automatically suggest reordering when stock falls below reorder point</small>
+            </div>
+            
+            <button type="submit" class="btn btn-primary">
+                <i class="fas fa-save"></i> Save AI Settings
+            </button>
+        </form>
+    </div>
+</div>
+
+<!-- System Info -->
+<div class="card mt-4">
+    <div class="card-header">
+        <h3 class="card-title">ℹ️ System Information</h3>
+    </div>
+    <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px;">
+        <div>
+            <div class="text-muted mb-0">Version</div>
+            <div><strong>1.0.0</strong></div>
+        </div>
+        <div>
+            <div class="text-muted mb-0">Database</div>
+            <div><strong>SQLite</strong></div>
+        </div>
+        <div>
+            <div class="text-muted mb-0">Framework</div>
+            <div><strong>Flask</strong></div>
+        </div>
+    </div>
+</div>
+{% endblock %}

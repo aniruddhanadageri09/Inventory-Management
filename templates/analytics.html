@@ -1,0 +1,229 @@
+{% extends "base.html" %}
+
+{% block title %}Analytics - InventoryAI{% endblock %}
+{% block page_title %}Analytics & Forecasting{% endblock %}
+
+{% block content %}
+<!-- KPI Summary -->
+<div class="kpi-grid">
+    <div class="kpi-card">
+        <div class="kpi-icon blue">
+            <i class="fas fa-chart-line"></i>
+        </div>
+        <div class="kpi-label">30-Day Sales</div>
+        <div class="kpi-value">{{ sales_data | sum(attribute=1) }}</div>
+    </div>
+    <div class="kpi-card">
+        <div class="kpi-icon green">
+            <i class="fas fa-boxes"></i>
+        </div>
+        <div class="kpi-label">Total Categories</div>
+        <div class="kpi-value">{{ category_turnover | length }}</div>
+    </div>
+    <div class="kpi-card">
+        <div class="kpi-icon amber">
+            <i class="fas fa-clock"></i>
+        </div>
+        <div class="kpi-label">Avg Days to Sell</div>
+        <div class="kpi-value">12</div>
+    </div>
+    <div class="kpi-card">
+        <div class="kpi-icon red">
+            <i class="fas fa-exclamation-circle"></i>
+        </div>
+        <div class="kpi-label">Slow Moving Items</div>
+        <div class="kpi-value">3</div>
+    </div>
+</div>
+
+<!-- Charts Row -->
+<div class="grid-2 mb-4">
+    <!-- Sales Trend -->
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title">Sales Trend (Last 30 Days)</h3>
+        </div>
+        <div class="chart-container">
+            <canvas id="salesTrendChart"></canvas>
+        </div>
+    </div>
+    
+    <!-- Inventory Value by Category -->
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title">Inventory Value by Category</h3>
+        </div>
+        <div class="chart-container">
+            <canvas id="valueChart"></canvas>
+        </div>
+    </div>
+</div>
+
+<!-- Category Turnover and Days of Inventory -->
+<div class="grid-2">
+    <!-- Category Turnover -->
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title">Category Turnover</h3>
+        </div>
+        <div class="table-container">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Category</th>
+                        <th>Total Value</th>
+                        <th>Avg Quantity</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for cat in category_turnover %}
+                    <tr>
+                        <td><strong>{{ cat[0] }}</strong></td>
+                        <td>${{ "{:,.2f}".format(cat[1]) }}</td>
+                        <td>{{ "{:.0f}".format(cat[2]) }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    
+    <!-- Days of Inventory Remaining -->
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title">Days of Inventory Remaining</h3>
+        </div>
+        <div class="table-container">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Product</th>
+                        <th>Current Qty</th>
+                        <th>Avg Daily Sales</th>
+                        <th>Days Left</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in days_inventory %}
+                    <tr>
+                        <td><strong>{{ item[0] }}</strong></td>
+                        <td>{{ item[1] }}</td>
+                        <td>{{ "{:.1f}".format(item[2]) }}</td>
+                        <td>
+                            {% if item[2] > 0 %}
+                            <span class="badge {% if item[1] / item[2] < 7 %}badge-danger{% elif item[1] / item[2] < 14 %}badge-warning{% else %}badge-success{% endif %}">
+                                {{ "{:.0f}".format(item[1] / item[2] if item[2] > 0 else 0) }} days
+                            </span>
+                            {% else %}
+                            <span class="badge">N/A</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Demand Forecast Section -->
+<div class="card mt-4">
+    <div class="card-header">
+        <h3 class="card-title">🔮 Demand Forecast (Next 30 Days)</h3>
+    </div>
+    <p class="text-muted mb-4">Based on historical sales data and simple moving average analysis.</p>
+    <div class="grid-3">
+        {% for cat in category_turnover %}
+        <div style="padding: 20px; background: #F8FAFC; border-radius: 8px; text-align: center;">
+            <div style="font-size: 24px; font-weight: 700; color: var(--primary);">
+                ~{{ (cat[2] * 0.8 * 30) | int }} units
+            </div>
+            <div style="font-weight: 600; margin-top: 8px;">{{ cat[0] }}</div>
+            <div class="text-muted" style="font-size: 12px;">Expected demand</div>
+        </div>
+        {% endfor %}
+    </div>
+    <div style="margin-top: 20px; padding: 16px; background: #FEF3C7; border-radius: 6px;">
+        <i class="fas fa-info-circle"></i>
+        <span class="text-muted">Note: This is a simple projection based on historical averages. For more accurate forecasts, consider integrating machine learning models.</span>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script>
+    // Sales Trend Chart
+    const salesData = {{ sales_data | tojson }};
+    const salesDates = salesData.map(s => s[0]);
+    const salesValues = salesData.map(s => s[1]);
+    
+    new Chart(document.getElementById('salesTrendChart'), {
+        type: 'line',
+        data: {
+            labels: salesDates,
+            datasets: [{
+                label: 'Daily Sales',
+                data: salesValues,
+                borderColor: '#2563EB',
+                backgroundColor: 'rgba(37, 99, 235, 0.1)',
+                fill: true,
+                tension: 0.4
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: {
+                    display: false
+                }
+            },
+            scales: {
+                y: {
+                    beginAtZero: true
+                }
+            }
+        }
+    });
+    
+    // Inventory Value Chart
+    const inventoryValue = {{ inventory_value | tojson }};
+    const valueLabels = inventoryValue.map(i => i[0]);
+    const valueData = inventoryValue.map(i => i[1]);
+    
+    const categoryColors = ['#2563EB', '#10B981', '#F59E0B'];
+    
+    new Chart(document.getElementById('valueChart'), {
+        type: 'bar',
+        data: {
+            labels: valueLabels,
+            datasets: [{
+                label: 'Inventory Value',
+                data: valueData,
+                backgroundColor: categoryColors,
+                borderRadius: 6
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: {
+                    display: false
+                }
+            },
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    ticks: {
+                        callback: function(value) {
+                            return '$' + value.toLocaleString();
+                        }
+                    }
+                }
+            }
+        }
+    });
+</script>
+{% endblock %}

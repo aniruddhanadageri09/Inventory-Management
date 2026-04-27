@@ -1,0 +1,176 @@
+{% extends "base.html" %}
+
+{% block title %}{{ product.name }} - InventoryAI{% endblock %}
+{% block page_title %}Product Details{% endblock %}
+
+{% block header_actions %}
+<a href="{{ url_for('inventory') }}" class="btn btn-secondary">
+    <i class="fas fa-arrow-left"></i> Back to Inventory
+</a>
+<a href="{{ url_for('edit_product', product_id=product.id) }}" class="btn btn-primary">
+    <i class="fas fa-edit"></i> Edit Product
+</a>
+{% endblock %}
+
+{% block content %}
+<div class="grid-2">
+    <!-- Product Info -->
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title">Product Information</h3>
+        </div>
+        <div style="display: grid; gap: 16px;">
+            <div>
+                <div class="text-muted mb-0">SKU</div>
+                <div><strong>{{ product.sku }}</strong></div>
+            </div>
+            <div>
+                <div class="text-muted mb-0">Name</div>
+                <div><strong>{{ product.name }}</strong></div>
+            </div>
+            <div>
+                <div class="text-muted mb-0">Description</div>
+                <div>{{ product.description or 'No description' }}</div>
+            </div>
+            <div>
+                <div class="text-muted mb-0">Category</div>
+                <div><span class="badge">{{ product.category }}</span></div>
+            </div>
+            <div>
+                <div class="text-muted mb-0">Supplier</div>
+                <div>{{ product.supplier or 'Not specified' }}</div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Stock Info -->
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title">Stock Information</h3>
+        </div>
+        <div style="display: grid; gap: 16px;">
+            <div>
+                <div class="text-muted mb-0">Current Quantity</div>
+                <div class="kpi-value" style="font-size: 36px;">
+                    {% if product.quantity == 0 %}
+                    <span class="text-danger">{{ product.quantity }}</span>
+                    {% elif product.quantity <= product.reorder_point %}
+                    <span class="text-warning">{{ product.quantity }}</span>
+                    {% else %}
+                    <span>{{ product.quantity }}</span>
+                    {% endif %}
+                </div>
+            </div>
+            <div>
+                <div class="text-muted mb-0">Unit Price</div>
+                <div><strong>${{ "{:.2f}".format(product.unit_price) }}</strong></div>
+            </div>
+            <div>
+                <div class="text-muted mb-0">Reorder Point</div>
+                <div>{{ product.reorder_point }}</div>
+            </div>
+            <div>
+                <div class="text-muted mb-0">Total Value</div>
+                <div><strong>${{ "{:.2f}".format(product.quantity * product.unit_price) }}</strong></div>
+            </div>
+            <div>
+                <div class="text-muted mb-0">Status</div>
+                <div>
+                    {% if product.quantity == 0 %}
+                    <span class="badge badge-danger">Out of Stock</span>
+                    {% elif product.quantity <= product.reorder_point %}
+                    <span class="badge badge-warning">Low Stock</span>
+                    {% else %}
+                    <span class="badge badge-success">In Stock</span>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Stock History and AI Insights -->
+<div class="grid-2 mt-4">
+    <!-- Stock History -->
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title">Stock History (Last 30 Days)</h3>
+        </div>
+        <div class="chart-container">
+            <canvas id="stockHistoryChart"></canvas>
+        </div>
+    </div>
+    
+    <!-- AI Insights -->
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title">AI Insights</h3>
+        </div>
+        {% if insights %}
+        <div style="display: flex; flex-direction: column; gap: 12px;">
+            {% for insight in insights %}
+            <div style="padding: 12px; background: #F8FAFC; border-radius: 6px; border-left: 3px solid var(--primary);">
+                <div style="font-weight: 600; margin-bottom: 4px;">
+                    {% if insight.insight_type == 'demand_forecast' %}
+                    <i class="fas fa-chart-line"></i> Demand Forecast
+                    {% elif insight.insight_type == 'slow_moving' %}
+                    <i class="fas fa-arrow-down"></i> Slow Moving
+                    {% elif insight.insight_type == 'reorder_alert' %}
+                    <i class="fas fa-exclamation-triangle"></i> Reorder Alert
+                    {% elif insight.insight_type == 'price_optimization' %}
+                    <i class="fas fa-tag"></i> Price Optimization
+                    {% elif insight.insight_type == 'seasonal' %}
+                    <i class="fas fa-calendar"></i> Seasonal
+                    {% else %}
+                    <i class="fas fa-lightbulb"></i> Insight
+                    {% endif %}
+                </div>
+                <div>{{ insight.content }}</div>
+                <div class="text-muted" style="font-size: 12px; margin-top: 8px;">{{ insight.created_at[:10] }}</div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <p class="text-muted">No insights available for this product.</p>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script>
+    const stockHistory = {{ stock_history | tojson }};
+    const dates = stockHistory.map(s => s[0]);
+    const changes = stockHistory.map(s => s[1]);
+    
+    new Chart(document.getElementById('stockHistoryChart'), {
+        type: 'line',
+        data: {
+            labels: dates,
+            datasets: [{
+                label: 'Net Stock Change',
+                data: changes,
+                borderColor: '#2563EB',
+                backgroundColor: 'rgba(37, 99, 235, 0.1)',
+                fill: true,
+                tension: 0.4
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: {
+                    display: false
+                }
+            },
+            scales: {
+                y: {
+                    beginAtZero: false
+                }
+            }
+        }
+    });
+</script>
+{% endblock %}

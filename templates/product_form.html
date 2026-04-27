@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+
+{% block title %}{{ action }} Product - InventoryAI{% endblock %}
+{% block page_title %}{{ action }} Product{% endblock %}
+
+{% block header_actions %}
+<a href="{{ url_for('inventory') }}" class="btn btn-secondary">
+    <i class="fas fa-arrow-left"></i> Cancel
+</a>
+{% endblock %}
+
+{% block content %}
+<div class="card" style="max-width: 800px;">
+    <form method="POST">
+        <div class="grid-2">
+            <div class="form-group">
+                <label class="form-label">SKU *</label>
+                <input type="text" name="sku" class="form-input" value="{{ product.sku if product else '' }}" required {% if action == 'Edit' %}readonly{% endif %}>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Product Name *</label>
+                <input type="text" name="name" class="form-input" value="{{ product.name if product else '' }}" required>
+            </div>
+        </div>
+        
+        <div class="form-group">
+            <label class="form-label">Description</label>
+            <textarea name="description" class="form-input" rows="3">{{ product.description if product else '' }}</textarea>
+        </div>
+        
+        <div class="grid-2">
+            <div class="form-group">
+                <label class="form-label">Category *</label>
+                <select name="category" class="form-select" required>
+                    <option value="">Select Category</option>
+                    <option value="Electronics" {% if product and product.category == 'Electronics' %}selected{% endif %}>Electronics</option>
+                    <option value="Furniture" {% if product and product.category == 'Furniture' %}selected{% endif %}>Furniture</option>
+                    <option value="Stationery" {% if product and product.category == 'Stationery' %}selected{% endif %}>Stationery</option>
+                    <option value="Office Supplies" {% if product and product.category == 'Office Supplies' %}selected{% endif %}>Office Supplies</option>
+                    <option value="Other" {% if product and product.category == 'Other' %}selected{% endif %}>Other</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Supplier</label>
+                <input type="text" name="supplier" class="form-input" value="{{ product.supplier if product else '' }}">
+            </div>
+        </div>
+        
+        <div class="grid-2">
+            <div class="form-group">
+                <label class="form-label">Unit Price ($) *</label>
+                <input type="number" name="unit_price" class="form-input" value="{{ product.unit_price if product else '' }}" step="0.01" min="0" required>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Quantity *</label>
+                <input type="number" name="quantity" class="form-input" value="{{ product.quantity if product else '0' }}" min="0" required>
+                {% if product %}
+                <input type="hidden" name="old_quantity" value="{{ product.quantity }}">
+                {% endif %}
+            </div>
+        </div>
+        
+        <div class="form-group">
+            <label class="form-label">Reorder Point</label>
+            <input type="number" name="reorder_point" class="form-input" value="{{ product.reorder_point if product else '10' }}" min="0">
+            <small class="text-muted">Alert when stock falls below this level</small>
+        </div>
+        
+        <div style="display: flex; gap: 12px; margin-top: 24px;">
+            <button type="submit" class="btn btn-primary">
+                <i class="fas fa-save"></i> {{ action }} Product
+            </button>
+            <a href="{{ url_for('inventory') }}" class="btn btn-secondary">Cancel</a>
+        </div>
+    </form>
+</div>
+{% endblock %}

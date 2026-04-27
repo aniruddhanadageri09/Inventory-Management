@@ -1,0 +1,201 @@
+{% extends "base.html" %}
+
+{% block title %}AI Agent - InventoryAI{% endblock %}
+{% block page_title %}AI Inventory Agent{% endblock %}
+
+{% block content %}
+<div class="grid-2">
+    <!-- Chat Interface -->
+    <div class="card" style="grid-column: span 2;">
+        <div class="card-header">
+            <h3 class="card-title">🤖 Ask Me Anything About Your Inventory</h3>
+        </div>
+        
+        <div class="chat-container">
+            <div class="chat-messages" id="chatMessages">
+                <!-- Welcome message -->
+                <div class="chat-message ai">
+                    <div style="font-weight: 600; margin-bottom: 8px;">
+                        <i class="fas fa-robot"></i> AI Inventory Agent
+                    </div>
+                    Hello! I'm your AI inventory assistant. I can help you with:
+                    <ul style="margin: 8px 0; padding-left: 20px;">
+                        <li>Stock levels and alerts</li>
+                        <li>Inventory value and summaries</li>
+                        <li>Reorder suggestions</li>
+                        <li>Sales trends and forecasting</li>
+                        <li>Category analysis</li>
+                    </ul>
+                    Try asking me something like:
+                    <div style="margin-top: 12px; font-size: 12px; color: var(--text-secondary);">
+                        "What products are running low?"<br>
+                        "What's the total inventory value?"<br>
+                        "Show me inventory trends"
+                    </div>
+                </div>
+                
+                <!-- Previous chat history -->
+                {% for chat in chat_history %}
+                <div class="chat-message user">
+                    {{ chat.user_message }}
+                </div>
+                <div class="chat-message ai">
+                    {{ chat.ai_response }}
+                </div>
+                {% endfor %}
+            </div>
+            
+            <div class="chat-input-container">
+                <input type="text" id="chatInput" class="chat-input" placeholder="Type your question here..." autocomplete="off">
+                <button class="btn btn-primary" onclick="sendMessage()">
+                    <i class="fas fa-paper-plane"></i> Send
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Quick Actions -->
+<div class="card mt-4">
+    <div class="card-header">
+        <h3 class="card-title">💡 Quick Questions</h3>
+    </div>
+    <div style="display: flex; flex-wrap: wrap; gap: 12px;">
+        <button class="btn btn-secondary" onclick="quickAsk('What products are running low?')">
+            <i class="fas fa-exclamation-triangle"></i> Low Stock
+        </button>
+        <button class="btn btn-secondary" onclick="quickAsk('What is the total inventory value?')">
+            <i class="fas fa-dollar-sign"></i> Inventory Value
+        </button>
+        <button class="btn btn-secondary" onclick="quickAsk('Suggest reordering')">
+            <i class="fas fa-shopping-cart"></i> Reorder Suggestions
+        </button>
+        <button class="btn btn-secondary" onclick="quickAsk('Show me inventory trends for last month')">
+            <i class="fas fa-chart-line"></i> Trends
+        </button>
+        <button class="btn btn-secondary" onclick="quickAsk('Show inventory by category')">
+            <i class="fas fa-chart-pie"></i> By Category
+        </button>
+        <button class="btn btn-secondary" onclick="quickAsk('What are the top selling products?')">
+            <i class="fas fa-trophy"></i> Top Products
+        </button>
+    </div>
+</div>
+
+<!-- Low Stock Quick View -->
+{% if low_stock_products %}
+<div class="card mt-4">
+    <div class="card-header">
+        <h3 class="card-title">⚠️ Low Stock Items</h3>
+    </div>
+    <div class="table-container">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Product</th>
+                    <th>SKU</th>
+                    <th>Current Qty</th>
+                    <th>Reorder Point</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for product in low_stock_products %}
+                <tr>
+                    <td><strong>{{ product.name }}</strong></td>
+                    <td>{{ product.sku }}</td>
+                    <td><span class="text-warning">{{ product.quantity }}</span></td>
+                    <td>{{ product.reorder_point }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    const chatInput = document.getElementById('chatInput');
+    const chatMessages = document.getElementById('chatMessages');
+    
+    // Handle Enter key
+    chatInput.addEventListener('keypress', function(e) {
+        if (e.key === 'Enter') {
+            sendMessage();
+        }
+    });
+    
+    function sendMessage() {
+        const message = chatInput.value.trim();
+        if (!message) return;
+        
+        // Add user message to chat
+        addMessage(message, 'user');
+        chatInput.value = '';
+        
+        // Show loading
+        const loadingId = addLoadingMessage();
+        
+        // Send to AI
+        fetch('/ai-chat', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ message: message })
+        })
+        .then(response => response.json())
+        .then(data => {
+            // Remove loading
+            document.getElementById(loadingId).remove();
+            
+            // Add AI response
+            addMessage(data.response, 'ai');
+        })
+        .catch(error => {
+            document.getElementById(loadingId).remove();
+            addMessage('Sorry, I encountered an error. Please try again.', 'ai');
+        });
+    }
+    
+    function addMessage(text, type) {
+        const messageDiv = document.createElement('div');
+        messageDiv.className = `chat-message ${type}`;
+        
+        if (type === 'ai') {
+            messageDiv.innerHTML = `
+                <div style="font-weight: 600; margin-bottom: 8px;">
+                    <i class="fas fa-robot"></i> AI Inventory Agent
+                </div>
+                <div style="white-space: pre-wrap;">${text}</div>
+            `;
+        } else {
+            messageDiv.textContent = text;
+        }
+        
+        chatMessages.appendChild(messageDiv);
+        chatMessages.scrollTop = chatMessages.scrollHeight;
+    }
+    
+    function addLoadingMessage() {
+        const id = 'loading-' + Date.now();
+        const loadingDiv = document.createElement('div');
+        loadingDiv.id = id;
+        loadingDiv.className = 'chat-message ai';
+        loadingDiv.innerHTML = `
+            <div style="display: flex; align-items: center; gap: 8px;">
+                <i class="fas fa-spinner fa-spin"></i> Thinking...
+            </div>
+        `;
+        chatMessages.appendChild(loadingDiv);
+        chatMessages.scrollTop = chatMessages.scrollHeight;
+        return id;
+    }
+    
+    function quickAsk(question) {
+        chatInput.value = question;
+        sendMessage();
+    }
+</script>
+{% endblock %}
